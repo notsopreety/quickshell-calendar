@@ -30,6 +30,18 @@ PanelWindow {
             property int winH: 540
             property int collapsedH: 240
             property bool expanded: false
+            property bool usePywal: true
+        }
+    }
+    
+    // ── Pywal Integration ──
+    FileView {
+        id: walColorsFile
+        path: Quickshell.env("HOME") + "/.cache/wal/colors.json"
+        JsonAdapter {
+            id: walColors
+            property var colors: ({})
+            property var special: ({})
         }
     }
     
@@ -39,6 +51,23 @@ PanelWindow {
     property int winH: settings.winH
     property int collapsedH: settings.collapsedH
     property bool isExpanded: settings.expanded
+    property bool usePywal: settings.usePywal
+    
+    // Helper function to check if Pywal color exists
+    function getWalColor(key, fallback) {
+        if (!usePywal) return fallback;
+        if (key.startsWith("special.")) {
+            var s = key.split(".")[1];
+            return (walColors.special && walColors.special[s]) ? walColors.special[s] : fallback;
+        }
+        return (walColors.colors && walColors.colors[key]) ? walColors.colors[key] : fallback;
+    }
+
+    // Dynamic Colors: Pywal vs Defaults
+    property color bgColor: getWalColor("special.background", "#141414")
+    property color accentColor: getWalColor("color1", "#ff2d55")
+    property color primaryColor: getWalColor("special.foreground", "white")
+    property color secondaryColor: getWalColor("color2", "#ff2d55")
     
     margins {
         top: winY
@@ -46,7 +75,7 @@ PanelWindow {
     }
     
     implicitWidth: Math.max(320, winW)
-    implicitHeight: isExpanded ? Math.max(580, winH) : collapsedH
+    implicitHeight: isExpanded ? Math.max(580 + (numRows > 5 ? 40 : 0), winH) : collapsedH
 
     
     color: "transparent"
@@ -73,6 +102,10 @@ PanelWindow {
     property string apiEvent: ""
     property bool apiIsHoliday: false
     property string lastFetchedDate: ""
+    
+    // Grid Logic
+    property int numRows: Math.ceil((calGrid.startOffset + calGrid.totalDays) / 7)
+    property real gridHeight: (numRows * 24) + ((numRows - 1) * 12) + 24 // +24 for day headers
 
     Component.onCompleted: {
         updateToday();
@@ -159,10 +192,10 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: 10
         radius: 28
-        color: apiIsHoliday ? Qt.rgba(0.25, 0.05, 0.08, 0.6) : Qt.rgba(0.08, 0.08, 0.08, 0.5)
-
+        // If it's a holiday from API, give the whole background a red tint
+        color: apiIsHoliday ? Qt.rgba(1, 0.2, 0.2, 0.15) : Qt.rgba(bgColor.r, bgColor.g, bgColor.b, 0.8)
         
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        border.color: apiIsHoliday ? Qt.rgba(1, 0.2, 0.2, 0.4) : Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.12)
         border.width: 1
 
         // Right-Click Drag Handler
@@ -190,13 +223,13 @@ PanelWindow {
                     spacing: 0
                     Label {
                         text: nepaliToday ? nepaliToday.yearNum : ""
-                        color: "#ff2d55"
+                        color: accentColor
                         font.pixelSize: 20
                         font.weight: Font.Black
                     }
                     Label {
                         text: "BIKRAM SAMBAT"
-                        color: Qt.rgba(1,1,1,0.3)
+                        color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.3)
                         font.pixelSize: 8
                         font.weight: Font.Black
                         font.letterSpacing: 2.5
@@ -207,13 +240,13 @@ PanelWindow {
                 RowLayout {
                     spacing: 8
                     Rectangle {
-                        width: adLabel.width + 16; height: 24; radius: 12; color: Qt.rgba(1,1,1,0.05)
-                        Label { id: adLabel; anchors.centerIn: parent; text: today.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }); color: Qt.rgba(1,1,1,0.6); font.pixelSize: 10; font.weight: Font.Bold }
+                        width: adLabel.width + 16; height: 24; radius: 12; color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.05)
+                        Label { id: adLabel; anchors.centerIn: parent; text: today.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }); color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.6); font.pixelSize: 10; font.weight: Font.Bold }
                     }
                     AbstractButton {
                         implicitWidth: 32; implicitHeight: 32
-                        background: Rectangle { color: parent.hovered ? Qt.rgba(1,1,1,0.1) : "transparent"; radius: 16 }
-                        contentItem: Label { text: isExpanded ? "▲" : "▼"; color: "white"; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        background: Rectangle { color: parent.hovered ? Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.1) : "transparent"; radius: 16 }
+                        contentItem: Label { text: isExpanded ? "▲" : "▼"; color: primaryColor; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                         onClicked: {
                             isExpanded = !isExpanded
                             saveSettings()
@@ -228,7 +261,7 @@ PanelWindow {
                 spacing: 0
                 Label {
                     text: nepaliToday ? nepaliToday.dayNum : ""
-                    color: "white"
+                    color: primaryColor
                     font.pixelSize: 84
                     font.weight: Font.Black
                     Layout.alignment: Qt.AlignLeft
@@ -236,7 +269,7 @@ PanelWindow {
                 }
                 Label {
                     text: nepaliToday ? nepaliToday.monthNameUnicode : ""
-                    color: "white"
+                    color: primaryColor
                     font.pixelSize: 20
                     font.weight: Font.Bold
                 }
@@ -244,14 +277,14 @@ PanelWindow {
                     spacing: 8
                     Label {
                         text: nepaliToday ? nepaliToday.monthName : ""
-                        color: Qt.rgba(1,1,1,0.4)
+                        color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.4)
                         font.pixelSize: 12
                         font.weight: Font.Medium
                     }
-                    Rectangle { width: 4; height: 4; radius: 2; color: Qt.rgba(1,1,1,0.2) }
+                    Rectangle { width: 4; height: 4; radius: 2; color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.2) }
                     Label {
                         text: nepaliToday ? nepaliToday.dayNameUnicode : ""
-                        color: Qt.rgba(1,1,1,0.6)
+                        color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.6)
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
                     }
@@ -263,17 +296,17 @@ PanelWindow {
                     
                     Rectangle {
                         visible: apiTithi !== ""
-                        color: Qt.rgba(1, 1, 1, 0.06)
+                        color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.06)
                         radius: 6
                         implicitWidth: tithiLabel.width + 16
                         implicitHeight: 22
-                        border.color: Qt.rgba(1, 1, 1, 0.1)
+                        border.color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.1)
                         border.width: 1
                         Label {
                             id: tithiLabel
                             anchors.centerIn: parent
                             text: apiTithi
-                            color: Qt.rgba(1, 1, 1, 0.7)
+                            color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.7)
                             font.pixelSize: 11
                             font.weight: Font.DemiBold
                             font.letterSpacing: 0.5
@@ -282,17 +315,17 @@ PanelWindow {
 
                     Rectangle {
                         visible: apiEvent !== ""
-                        color: apiIsHoliday ? Qt.rgba(1, 0.17, 0.33, 0.15) : Qt.rgba(0.2, 0.6, 1.0, 0.15)
+                        color: apiIsHoliday ? Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.15) : Qt.rgba(0.2, 0.6, 1.0, 0.15)
                         radius: 6
                         implicitWidth: eventLabel.width + 16
                         implicitHeight: 22
-                        border.color: apiIsHoliday ? Qt.rgba(1, 0.17, 0.33, 0.4) : Qt.rgba(0.2, 0.6, 1.0, 0.4)
+                        border.color: apiIsHoliday ? Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.4) : Qt.rgba(0.2, 0.6, 1.0, 0.4)
                         border.width: 1
                         Label {
                             id: eventLabel
                             anchors.centerIn: parent
                             text: apiEvent
-                            color: apiIsHoliday ? "#ff2d55" : "#66b3ff"
+                            color: apiIsHoliday ? accentColor : "#66b3ff"
                             font.pixelSize: 11
                             font.weight: Font.Bold
                             font.letterSpacing: 0.5
@@ -308,7 +341,7 @@ PanelWindow {
                 Behavior on opacity { NumberAnimation { duration: 200 } }
             }
             Rectangle { 
-                Layout.fillWidth: true; height: 1; color: Qt.rgba(1,1,1,0.06)
+                Layout.fillWidth: true; height: 1; color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.06)
                 visible: opacity > 0
                 opacity: isExpanded ? 1.0 : 0.0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -324,8 +357,8 @@ PanelWindow {
                 
                 AbstractButton {
                     implicitWidth: 32; implicitHeight: 32
-                    background: Rectangle { color: parent.hovered ? Qt.rgba(1,1,1,0.1) : "transparent"; radius: 16 }
-                    contentItem: Label { text: "◀"; color: "white"; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    background: Rectangle { color: parent.hovered ? Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.1) : "transparent"; radius: 16 }
+                    contentItem: Label { text: "◀"; color: primaryColor; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: prevMonth()
                 }
                 
@@ -338,13 +371,13 @@ PanelWindow {
                         spacing: 8
                         Label {
                             text: NepaliDate.bsMonthsDevanagari[viewedMonth - 1] || ""
-                            color: "white"
+                            color: primaryColor
                             font.pixelSize: 16
                             font.weight: Font.Bold
                         }
                         Label {
                             text: NepaliDate.toDevanagariDigit(viewedYear)
-                            color: Qt.rgba(1,1,1,0.6)
+                            color: Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.6)
                             font.pixelSize: 16
                             font.weight: Font.Medium
                         }
@@ -356,8 +389,8 @@ PanelWindow {
                 
                 AbstractButton {
                     implicitWidth: 32; implicitHeight: 32
-                    background: Rectangle { color: parent.hovered ? Qt.rgba(1,1,1,0.1) : "transparent"; radius: 16 }
-                    contentItem: Label { text: "▶"; color: "white"; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    background: Rectangle { color: parent.hovered ? Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.1) : "transparent"; radius: 16 }
+                    contentItem: Label { text: "▶"; color: primaryColor; font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: nextMonth()
                 }
             }
@@ -385,7 +418,8 @@ PanelWindow {
                         text: modelData
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        color: index === 0 ? "#ff2d55" : Qt.rgba(1,1,1,0.25)
+                        // Saturday (index 6) is a holiday in Nepal
+                        color: index === 6 ? "#ff3b30" : Qt.rgba(primaryColor.r, primaryColor.g, primaryColor.b, 0.25)
                         font.pixelSize: 10
                         font.weight: Font.Black
                         font.letterSpacing: 0.5
@@ -408,14 +442,15 @@ PanelWindow {
                             anchors.centerIn: parent
                             width: 24; height: 24
                             radius: 12
-                            color: isToday ? "#ff2d55" : "transparent"
+                            color: accentColor
                             visible: isVisible && isToday
                         }
 
                         Label {
                             anchors.centerIn: parent
                             text: isVisible ? NepaliDate.toDevanagariDigit(dayNum) : ""
-                            color: isToday ? "white" : (isVisible ? (index % 7 === 0 ? "#ff2d55" : "white") : "transparent")
+                            // Saturday (column 6) is red
+                            color: isToday ? primaryColor : (isVisible ? (index % 7 === 6 ? "#ff3b30" : primaryColor) : "transparent")
                             font.pixelSize: 12
                             font.weight: isToday ? Font.Bold : Font.Normal
                             opacity: isToday ? 1.0 : 0.6

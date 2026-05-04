@@ -4,5 +4,6 @@
     "winW": 320,
     "winH": 580,
     "collapsedH": 310,
-    "expanded": false
+    "expanded": false,
+    "usePywal": false
 }
