@@ -31,6 +31,7 @@ PanelWindow {
             property int collapsedH: 240
             property bool expanded: false
             property bool usePywal: true
+            property string apiUrl: "https://nepali-calender-ten.vercel.app/detailed"
         }
     }
     
@@ -120,8 +121,9 @@ PanelWindow {
     }
     
     function fetchApiData() {
+        if (settings.apiUrl === "") return;
         var xhr = new XMLHttpRequest();
-        xhr.open("GET", "https://nepali-calender-ten.vercel.app/detailed", true);
+        xhr.open("GET", settings.apiUrl, true);
         xhr.onreadystatechange = function() {
             if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
                 try {

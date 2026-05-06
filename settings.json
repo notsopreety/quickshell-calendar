@@ -1,9 +1,10 @@
 {
-    "winX": 950,
-    "winY": 100,
+    "winX": 970,
+    "winY": 190,
     "winW": 320,
     "winH": 580,
     "collapsedH": 310,
     "expanded": false,
-    "usePywal": false
+    "usePywal": true,
+    "apiUrl": "https://your-hosted-api-url.com"
 }
